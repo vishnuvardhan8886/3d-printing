@@ -1,0 +1,214 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 011_phase4_production_inventory_delivery.sql
+-- Production Management, Job Cards, Printer Fleet, Quality Inspection,
+-- Failed Print Wastage & Courier/Pickup Fulfillment Hub
+-- Currency: INR (₹)
+-- =============================================================================
+
+-- Enable UUID extension if not already enabled
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Sequences for friendly job numbering
+CREATE SEQUENCE IF NOT EXISTS job_number_seq START 1;
+
+-- -----------------------------------------------------------------------------
+-- 1. PRINTER FLEET TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS printers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  model TEXT NOT NULL,
+  serial_number TEXT,
+  status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'printing', 'maintenance', 'offline')),
+  build_volume_x INT NOT NULL DEFAULT 256,
+  build_volume_y INT NOT NULL DEFAULT 256,
+  build_volume_z INT NOT NULL DEFAULT 256,
+  nozzle_diameter_mm NUMERIC(3,2) NOT NULL DEFAULT 0.40,
+  nozzle_type TEXT NOT NULL DEFAULT 'Hardened Steel',
+  current_job_id TEXT,
+  total_print_hours NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+  maintenance_notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 2. PRINTER MAINTENANCE LOGS TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS printer_maintenance (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  printer_id UUID NOT NULL REFERENCES printers(id) ON DELETE CASCADE,
+  maintenance_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  type TEXT NOT NULL CHECK (type IN ('routine', 'nozzle_replacement', 'bed_leveling', 'belt_tensioning', 'extruder_cleaning', 'firmware', 'repair')),
+  notes TEXT NOT NULL,
+  technician_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 3. 3D PRINTING JOB CARDS TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS job_cards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_number TEXT UNIQUE NOT NULL DEFAULT ('FR-JOB-' || LPAD(nextval('job_number_seq')::TEXT, 5, '0')),
+  order_id TEXT NOT NULL,
+  order_number TEXT NOT NULL,
+  customer_name TEXT NOT NULL,
+  customer_email TEXT NOT NULL,
+  model_name TEXT NOT NULL,
+  model_file_url TEXT,
+  material_type TEXT NOT NULL,
+  color TEXT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  printer_id UUID REFERENCES printers(id) ON DELETE SET NULL,
+  printer_name TEXT,
+  
+  -- Slicer Confirmed Parameters (Staff verified)
+  nozzle_size_mm NUMERIC(3,2) NOT NULL DEFAULT 0.40,
+  layer_height_mm NUMERIC(3,2) NOT NULL DEFAULT 0.20,
+  infill_percentage INT NOT NULL DEFAULT 20 CHECK (infill_percentage BETWEEN 0 AND 100),
+  print_temp_c INT NOT NULL DEFAULT 215,
+  bed_temp_c INT NOT NULL DEFAULT 60,
+  slicer_software TEXT NOT NULL DEFAULT 'OrcaSlicer',
+  
+  -- Estimates confirmed from slicer
+  estimated_material_grams NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (estimated_material_grams >= 0),
+  estimated_print_time_hours NUMERIC(6,2) NOT NULL DEFAULT 0.00 CHECK (estimated_print_time_hours >= 0),
+  
+  -- Actuals recorded upon print completion
+  actual_material_grams NUMERIC(10,2) DEFAULT NULL,
+  actual_print_time_hours NUMERIC(6,2) DEFAULT NULL,
+  
+  -- 10-Stage Production Workflow
+  stage TEXT NOT NULL DEFAULT 'production_queue' CHECK (stage IN (
+    'payment_confirmed',
+    'production_queue',
+    'design_prep',
+    'slicing',
+    'printing',
+    'post_processing',
+    'quality_inspection',
+    'packaging',
+    'ready_for_dispatch',
+    'completed'
+  )),
+  
+  assigned_staff TEXT,
+  started_at TIMESTAMPTZ,
+  estimated_completion_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  production_notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 4. JOB CARD STAGE HISTORY AUDIT TRAIL
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS job_card_stages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_card_id UUID NOT NULL REFERENCES job_cards(id) ON DELETE CASCADE,
+  stage TEXT NOT NULL,
+  staff_name TEXT NOT NULL,
+  notes TEXT,
+  estimated_completion_at TIMESTAMPTZ,
+  actual_completion_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 5. QUALITY INSPECTIONS TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS quality_inspections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_card_id UUID NOT NULL REFERENCES job_cards(id) ON DELETE CASCADE,
+  order_number TEXT NOT NULL,
+  dimensions_verified BOOLEAN NOT NULL DEFAULT false,
+  surface_finish_checked BOOLEAN NOT NULL DEFAULT false,
+  no_visible_cracks BOOLEAN NOT NULL DEFAULT false,
+  no_layer_defects BOOLEAN NOT NULL DEFAULT false,
+  correct_color BOOLEAN NOT NULL DEFAULT false,
+  correct_quantity BOOLEAN NOT NULL DEFAULT false,
+  functional_fit_checked BOOLEAN NOT NULL DEFAULT false,
+  packaging_inspected BOOLEAN NOT NULL DEFAULT false,
+  status TEXT NOT NULL CHECK (status IN ('passed', 'failed', 'rework_required')),
+  inspector_name TEXT NOT NULL,
+  inspection_notes TEXT,
+  rework_instructions TEXT,
+  inspected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 6. FAILED PRINTS & WASTAGE AUDIT TABLE (Zero customer leakage)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS failed_prints (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_number TEXT NOT NULL,
+  job_card_id TEXT,
+  printer_id TEXT,
+  printer_name TEXT,
+  material_type TEXT NOT NULL,
+  material_id TEXT,
+  wasted_grams NUMERIC(10,2) NOT NULL CHECK (wasted_grams > 0),
+  failure_reason TEXT NOT NULL CHECK (failure_reason IN (
+    'layer_shift',
+    'bed_adhesion',
+    'nozzle_clog',
+    'power_outage',
+    'dimension_error',
+    'material_defect',
+    'user_cancellation',
+    'other'
+  )),
+  staff_notes TEXT,
+  reprint_required BOOLEAN NOT NULL DEFAULT true,
+  date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by TEXT NOT NULL
+);
+
+-- -----------------------------------------------------------------------------
+-- 7. MATERIAL INVENTORY ENHANCEMENTS
+-- -----------------------------------------------------------------------------
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS storage_location TEXT DEFAULT 'Shelf A1 (Main Workshop)';
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'FORMORA Standard';
+
+-- -----------------------------------------------------------------------------
+-- 8. SHIPMENT & DELIVERY ENHANCEMENTS
+-- -----------------------------------------------------------------------------
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS shipping_provider TEXT;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS dispatch_date TIMESTAMPTZ;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS expected_delivery_date TIMESTAMPTZ;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS delivery_status TEXT DEFAULT 'manifested' CHECK (
+  delivery_status IN ('manifested', 'in_transit', 'out_for_delivery', 'delivered', 'ready_for_pickup', 'picked_up', 'failed_attempt', 'returned')
+);
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS pickup_confirmation_code TEXT;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS delivery_notes TEXT;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS tracking_url TEXT;
+
+-- -----------------------------------------------------------------------------
+-- 9. INDICES FOR HIGH PERFORMANCE QUERYING
+-- -----------------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_job_cards_order_number ON job_cards(order_number);
+CREATE INDEX IF NOT EXISTS idx_job_cards_stage ON job_cards(stage);
+CREATE INDEX IF NOT EXISTS idx_job_cards_printer_id ON job_cards(printer_id);
+CREATE INDEX IF NOT EXISTS idx_failed_prints_order_number ON failed_prints(order_number);
+CREATE INDEX IF NOT EXISTS idx_failed_prints_material_type ON failed_prints(material_type);
+CREATE INDEX IF NOT EXISTS idx_quality_inspections_job_card ON quality_inspections(job_card_id);
+
+-- -----------------------------------------------------------------------------
+-- 10. ROW LEVEL SECURITY (RLS) FOR PRODUCTION FLEET TABLES
+-- -----------------------------------------------------------------------------
+ALTER TABLE printers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE printer_maintenance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_cards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_card_stages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quality_inspections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE failed_prints ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admins can manage printers" ON printers FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins can manage printer maintenance" ON printer_maintenance FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins can manage job cards" ON job_cards FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins can manage job card stages" ON job_card_stages FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins can manage quality inspections" ON quality_inspections FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins can manage failed prints" ON failed_prints FOR ALL USING (public.is_admin());
+

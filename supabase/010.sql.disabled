@@ -1,0 +1,87 @@
+-- FORMORA 3D: Migration 010 - Phase 3 Complete Checkout, Razorpay Payment & Order Management
+-- Enhances orders, payments, shipments, and status history for production lifecycle
+
+-- 1. Add extra columns to orders table
+ALTER TABLE IF EXISTS public.orders
+  ADD COLUMN IF NOT EXISTS customer_token TEXT,
+  ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'partially_paid', 'fully_paid', 'refunded')),
+  ADD COLUMN IF NOT EXISTS invoice_number TEXT,
+  ADD COLUMN IF NOT EXISTS internal_notes TEXT,
+  ADD COLUMN IF NOT EXISTS cancellation_reason TEXT;
+
+-- 2. Update status constraint on orders to support all Phase 3 lifecycle stages
+ALTER TABLE IF EXISTS public.orders
+  DROP CONSTRAINT IF EXISTS orders_status_check;
+
+ALTER TABLE IF EXISTS public.orders
+  ADD CONSTRAINT orders_status_check CHECK (status IN (
+    'awaiting_advance',
+    'payment_pending',
+    'confirmed',
+    'queued_for_production',
+    'printing',
+    'post_processing',
+    'quality_check',
+    'ready_for_dispatch',
+    'shipped',
+    'delivered',
+    'ready_for_pickup',
+    'picked_up',
+    'cancelled',
+    'refunded'
+  ));
+
+-- 3. Add refund tracking columns to payments table
+ALTER TABLE IF EXISTS public.payments
+  ADD COLUMN IF NOT EXISTS refund_id TEXT,
+  ADD COLUMN IF NOT EXISTS refund_amount NUMERIC(12,2) DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS refund_reason TEXT,
+  ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+
+-- 4. Create sequences for invoice numbers if not exists
+CREATE SEQUENCE IF NOT EXISTS inv_number_seq START 101;
+
+-- 5. Indexes for fast lookup
+CREATE INDEX IF NOT EXISTS idx_orders_customer_token ON public.orders(customer_token);
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON public.orders(payment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_invoice_number ON public.orders(invoice_number);
+CREATE INDEX IF NOT EXISTS idx_payments_razorpay_payment_id ON public.payments(razorpay_payment_id);
+CREATE INDEX IF NOT EXISTS idx_order_status_history_order ON public.order_status_history(order_id);
+
+-- 6. RLS security policies
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.shipments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_status_history ENABLE ROW LEVEL SECURITY;
+
+-- Customers can view their own orders via user_id
+CREATE POLICY "Users can view their own orders"
+  ON public.orders
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+-- Admins have full access
+CREATE POLICY "Admins full access to orders"
+  ON public.orders
+  FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+
+CREATE POLICY "Admins full access to payments"
+  ON public.payments
+  FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE profiles.id = auth.uid() AND profiles.role = 'admin'
+    )
+  );
+

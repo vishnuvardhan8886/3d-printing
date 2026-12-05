@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_SUPABASE_URL=http://supabase_db:8000
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - ADMIN_JWT_SECRET=${ADMIN_JWT_SECRET}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
+    depends_on:
+      - supabase_db
+
+  supabase_db:
+    image: supabase/postgres:15.1.0.147  # <--- CHANGE THIS LINE
+    ports:
+      - "54322:5432"
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  supabase_auth:
+    image: supabase/gotrue:v2.132.3
+    depends_on:
+      supabase_db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_DB_DRIVER: postgres
+      DATABASE_URL: postgres://postgres:postgres@supabase_db:5432/postgres?sslmode=disable
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_JWT_SECRET: ${ADMIN_JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+
+  supabase_rest:
+    image: postgrest/postgrest:v11.2.2
+    depends_on:
+      supabase_db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://postgres:postgres@supabase_db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${ADMIN_JWT_SECRET}
+
+  supabase_studio:
+    image: supabase/studio:2026.11.02-sha-a05e7ec
+    ports:
+      - "54325:3000"
+    environment:
+      STUDIO_PG_META_URL: http://supabase_meta:8080
+      SUPABASE_URL: http://supabase_db:8000
+
+volumes:
+  db_data:

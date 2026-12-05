@@ -1,0 +1,63 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 008_custom_requests_workflow.sql
+-- Custom 3D Printing Request Workflow & Status Enhancements
+-- =============================================================================
+
+-- 1. Update status check constraint on custom_requests
+ALTER TABLE custom_requests 
+  DROP CONSTRAINT IF EXISTS custom_requests_status_check;
+
+ALTER TABLE custom_requests 
+  ADD CONSTRAINT custom_requests_status_check 
+  CHECK (status IN (
+    'submitted',
+    'under_review',
+    'need_more_info',
+    'ready_for_quotation',
+    'quoted',
+    'accepted',
+    'rejected',
+    'cancelled'
+  ));
+
+-- 2. Add enhanced tracking columns to custom_requests
+ALTER TABLE custom_requests 
+  ADD COLUMN IF NOT EXISTS admin_notes TEXT,
+  ADD COLUMN IF NOT EXISTS customer_token TEXT,
+  ADD COLUMN IF NOT EXISTS length_mm NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS width_mm NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS height_mm NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS status_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- Create index on request_number and customer_token for fast lookup
+CREATE INDEX IF NOT EXISTS idx_custom_requests_number ON custom_requests(request_number);
+CREATE INDEX IF NOT EXISTS idx_custom_requests_token ON custom_requests(customer_token);
+CREATE INDEX IF NOT EXISTS idx_custom_requests_status ON custom_requests(status);
+
+-- 3. Enhance request_files metadata
+ALTER TABLE request_files
+  ADD COLUMN IF NOT EXISTS file_category TEXT NOT NULL DEFAULT 'model' CHECK (file_category IN ('model', 'reference_image', 'document')),
+  ADD COLUMN IF NOT EXISTS mime_type TEXT,
+  ADD COLUMN IF NOT EXISTS file_extension TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_request_files_request ON request_files(request_id);
+
+-- 4. Ensure RLS security policy allows guest lookup with valid customer_token
+DROP POLICY IF EXISTS "Customers can view own requests" ON custom_requests;
+CREATE POLICY "Customers can view own requests"
+  ON custom_requests FOR SELECT
+  USING (
+    auth.uid() = user_id 
+    OR public.is_admin()
+    OR (customer_token IS NOT NULL AND customer_token = current_setting('request.jwt.claim.token', true))
+  );
+
+DROP POLICY IF EXISTS "Customers can view own request files" ON request_files;
+CREATE POLICY "Customers can view own request files"
+  ON request_files FOR SELECT
+  USING (EXISTS (
+    SELECT 1 FROM custom_requests r
+    WHERE r.id = request_files.request_id
+      AND (r.user_id = auth.uid() OR public.is_admin())
+  ));
+

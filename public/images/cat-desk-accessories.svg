@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="daBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+    <linearGradient id="daStand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#daBg)" />
+  <ellipse cx="200" cy="245" rx="110" ry="22" fill="#94A3B8" fill-opacity="0.35" />
+  <!-- Minimalist Desk Stand / Pen Pot -->
+  <g transform="translate(200, 150)">
+    <!-- Base Plate -->
+    <polygon points="-80,75 80,75 60,90 -60,90" fill="#1E293B" />
+    <!-- Stand Neck -->
+    <path d="M-25,75 L-20,-70 Q0,-90 20,-70 L25,75 Z" fill="url(#daStand)" />
+    <!-- Hex Pen Pot -->
+    <polygon points="35,10 75,30 75,75 35,55" fill="#0284C7" />
+    <polygon points="75,30 115,10 115,55 75,75" fill="#0369A1" />
+    <polygon points="35,10 75,-10 115,10 75,30" fill="#38BDF8" />
+    <!-- Subtle Layer Lines -->
+    <line x1="-22" y1="20" x2="22" y2="20" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.5" />
+    <line x1="-20" y1="-20" x2="20" y2="-20" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.5" />
+  </g>
+  <text x="200" y="278" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#334155" letter-spacing="1">DESK ACCESSORIES</text>
+</svg>

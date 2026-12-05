@@ -1,0 +1,225 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 004_seed_data.sql
+-- Default Categories & Catalog Starter Products
+-- =============================================================================
+
+-- 1. Insert Core Categories
+INSERT INTO categories (id, name, slug, description, image_url, display_order, is_active)
+VALUES
+  (
+    'c1111111-1111-1111-1111-111111111111',
+    'Home Decor',
+    'home-decor',
+    'Parametric vases, organic planters, and sculptural tabletop art crafted with sustainable biopolymers.',
+    'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=800&q=80',
+    1,
+    true
+  ),
+  (
+    'c2222222-2222-2222-2222-222222222222',
+    'Desk Accessories',
+    'desk-accessories',
+    'Ergonomic phone docks, weighted pen organizers, and headphone stands for elevated workspaces.',
+    'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80',
+    2,
+    true
+  ),
+  (
+    'c3333333-3333-3333-3333-333333333333',
+    'Everyday Products',
+    'everyday-products',
+    'Durable cable organizers, EDC trays, and pocket utility accessories designed for daily convenience.',
+    'https://images.unsplash.com/photo-1586105251261-72a756497a11?auto=format&fit=crop&w=800&q=80',
+    3,
+    true
+  ),
+  (
+    'c4444444-4444-4444-4444-444444444444',
+    'Miniatures and Gifts',
+    'miniatures-gifts',
+    'High-definition figurines, articulated desktop collectibles, and personalized commemorative keepsakes.',
+    'https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=800&q=80',
+    4,
+    true
+  )
+ON CONFLICT (slug) DO NOTHING;
+
+-- 2. Insert Initial 8 Products
+INSERT INTO products (
+  id,
+  name,
+  slug,
+  description,
+  category_id,
+  price,
+  discount_price,
+  material,
+  colors,
+  dimensions,
+  weight_grams,
+  stock_quantity,
+  is_made_to_order,
+  is_featured,
+  is_published,
+  is_deleted
+)
+VALUES
+  (
+    'p1111111-1111-1111-1111-111111111111',
+    'Phone Stand',
+    'phone-stand',
+    'Minimalist dual-angle phone and tablet desktop stand with integrated hidden cable routing channel.',
+    'c2222222-2222-2222-2222-222222222222',
+    399.00,
+    null,
+    'Eco PLA',
+    ARRAY['Alabaster White', 'Slate Grey', 'Sky Blue'],
+    '85 × 75 × 95 mm',
+    110.00,
+    25,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p2222222-2222-2222-2222-222222222222',
+    'Pen Holder',
+    'pen-holder',
+    'Geometric faceted desktop cylinder for pens, stylus, and stationery tools with fine satin surface layer.',
+    'c2222222-2222-2222-2222-222222222222',
+    449.00,
+    null,
+    'Matte PLA',
+    ARRAY['Alabaster White', 'Graphite Black'],
+    '80 × 80 × 105 mm',
+    135.00,
+    20,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p3333333-3333-3333-3333-333333333333',
+    'Cable Organizer',
+    'cable-organizer',
+    'Compact 3-channel desk clip designed with snug friction grips to prevent USB-C wires from sliding off the desk.',
+    'c3333333-3333-3333-3333-333333333333',
+    249.00,
+    null,
+    'Durable PETG',
+    ARRAY['Slate Grey', 'Polar White'],
+    '90 × 28 × 22 mm',
+    45.00,
+    50,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p4444444-4444-4444-4444-444444444444',
+    'Mini Vase',
+    'mini-vase',
+    'Organic parametric spiral bud vase calculated for dried botanical displays with a silky pearl sheen.',
+    'c1111111-1111-1111-1111-111111111111',
+    549.00,
+    null,
+    'Silk PLA',
+    ARRAY['Silky Pearl White', 'Lavender Mist', 'Mint Emerald'],
+    '95 × 95 × 160 mm',
+    140.00,
+    15,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p5555555-5555-5555-5555-555555555555',
+    'Headphone Stand',
+    'headphone-stand',
+    'Sturdy architectural arch cradle designed to preserve over-ear headphone headband cushioning and shape.',
+    'c2222222-2222-2222-2222-222222222222',
+    899.00,
+    null,
+    'High-Strength PLA+',
+    ARRAY['Matte Graphite', 'Polar White'],
+    '120 × 110 × 240 mm',
+    260.00,
+    12,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p6666666-6666-6666-6666-666666666666',
+    'Keychains',
+    'keychains',
+    'Lightweight pocket accessories with chamfered smooth corners that protect your smartphone screen from scratches.',
+    'c4444444-4444-4444-4444-444444444444',
+    149.00,
+    null,
+    'Tough PETG',
+    ARRAY['Aero Blue', 'Crimson Red', 'Mint'],
+    '45 × 25 × 6 mm',
+    18.00,
+    100,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p7777777-7777-7777-7777-777777777777',
+    'Desk Organizer',
+    'desk-organizer',
+    'Modular divided desk tray with dedicated slots for cards, paper clips, sticky notes, and pocket essentials.',
+    'c2222222-2222-2222-2222-222222222222',
+    699.00,
+    null,
+    'Eco PLA',
+    ARRAY['Alabaster White', 'Slate Grey'],
+    '180 × 120 × 30 mm',
+    195.00,
+    18,
+    false,
+    true,
+    true,
+    false
+  ),
+  (
+    'p8888888-8888-8888-8888-888888888888',
+    'Mini Figures',
+    'mini-figures',
+    'Articulated tabletop figurines printed in-place with multi-axis movable joints with zero assembly required.',
+    'c4444444-4444-4444-4444-444444444444',
+    499.00,
+    null,
+    'Fine PLA',
+    ARRAY['Sky Mint', 'Pastel Lavender', 'Slate Grey'],
+    '65 × 40 × 90 mm',
+    60.00,
+    30,
+    false,
+    true,
+    true,
+    false
+  )
+ON CONFLICT (slug) DO NOTHING;
+
+-- 3. Insert Initial Product Images
+INSERT INTO product_images (product_id, image_url, display_order, is_primary)
+VALUES
+  ('p1111111-1111-1111-1111-111111111111', 'https://images.unsplash.com/photo-1586105251261-72a756497a11?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p2222222-2222-2222-2222-222222222222', 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p3333333-3333-3333-3333-333333333333', 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p4444444-4444-4444-4444-444444444444', 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p5555555-5555-5555-5555-555555555555', 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p6666666-6666-6666-6666-666666666666', 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p7777777-7777-7777-7777-777777777777', 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80', 1, true),
+  ('p8888888-8888-8888-8888-888888888888', 'https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=800&q=80', 1, true)
+ON CONFLICT DO NOTHING;
+

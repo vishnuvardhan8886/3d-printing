@@ -1,0 +1,29 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 006_product_template_fields.sql
+-- Extend products table with granular dimension components & print duration
+-- =============================================================================
+
+ALTER TABLE products 
+  ADD COLUMN IF NOT EXISTS estimated_print_time_hours NUMERIC(6,2) DEFAULT 2.5,
+  ADD COLUMN IF NOT EXISTS length_mm NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS width_mm NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS height_mm NUMERIC(10,2);
+
+-- Update the 4 core categories display names to match requirements
+UPDATE categories SET name = 'Home Decor' WHERE slug = 'home-decor';
+UPDATE categories SET name = 'Desk Accessories' WHERE slug = 'desk-accessories';
+UPDATE categories SET name = 'Everyday Products' WHERE slug = 'everyday-products';
+UPDATE categories SET name = 'Miniatures & Gifts' WHERE slug = 'miniatures-gifts';
+
+-- Ensure constraint that stock cannot become negative (already in 001, but reinforced)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'products_stock_quantity_non_negative'
+  ) THEN
+    ALTER TABLE products ADD CONSTRAINT products_stock_quantity_non_negative CHECK (stock_quantity >= 0);
+  END IF;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+

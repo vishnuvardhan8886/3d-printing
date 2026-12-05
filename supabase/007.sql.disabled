@@ -1,0 +1,47 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 007_materials_multi_and_snapshots.sql
+-- Material Management Multi-material support, Brand, and Order Cost Snapshots
+-- Currency: INR (₹)
+-- =============================================================================
+
+-- 1. Add brand column to materials table
+ALTER TABLE materials 
+  ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'FORMORA';
+
+-- 2. Add multi_materials JSONB to product_cost_profiles for multi-filament products
+ALTER TABLE product_cost_profiles 
+  ADD COLUMN IF NOT EXISTS multi_materials JSONB DEFAULT '[]';
+
+-- 3. Create ORDER_COST_SNAPSHOTS table (immutable historical record)
+CREATE TABLE IF NOT EXISTS order_cost_snapshots (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  order_item_id UUID REFERENCES order_items(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+  product_name TEXT NOT NULL,
+  materials_breakdown JSONB NOT NULL DEFAULT '[]',
+  total_material_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  electricity_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  machine_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  labour_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  finishing_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  packaging_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  other_expenses NUMERIC(12,2) NOT NULL DEFAULT 0,
+  total_production_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
+  profit_markup_percent NUMERIC(6,2) NOT NULL DEFAULT 0,
+  profit_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  selling_price NUMERIC(12,2) NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 4. Enable RLS on order_cost_snapshots (Admin only access)
+ALTER TABLE order_cost_snapshots ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admins have full access to order cost snapshots"
+  ON order_cost_snapshots FOR ALL
+  USING (public.is_admin() OR auth.role() = 'service_role');
+
+-- Index for fast order lookups
+CREATE INDEX IF NOT EXISTS idx_order_cost_snapshots_order ON order_cost_snapshots(order_id);
+CREATE INDEX IF NOT EXISTS idx_materials_brand ON materials(brand);
+

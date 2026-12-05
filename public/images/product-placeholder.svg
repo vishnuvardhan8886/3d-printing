@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <linearGradient id="pBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#EEF2F6" />
+    </linearGradient>
+    <linearGradient id="pCubeTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="pCubeLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="pCubeRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E40AF" />
+    </linearGradient>
+    <pattern id="pGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#CBD5E1" stroke-opacity="0.4" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="600" height="600" fill="url(#pBg)" />
+  <rect width="600" height="600" fill="url(#pGrid)" />
+
+  <!-- Build Plate Shadow -->
+  <ellipse cx="300" cy="460" rx="200" ry="50" fill="#CBD5E1" fill-opacity="0.5" />
+
+  <!-- Build Plate Grid Base -->
+  <g transform="translate(300, 430)">
+    <polygon points="0,-60 180,0 0,60 -180,0" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" />
+    <polygon points="-180,0 0,60 0,72 -180,12" fill="#E2E8F0" />
+    <polygon points="0,60 180,0 180,12 0,72" fill="#CBD5E1" />
+  </g>
+
+  <!-- Geometric 3D Printed Object on the Plate -->
+  <g transform="translate(300, 310)">
+    <!-- Base Shadow -->
+    <ellipse cx="0" cy="115" rx="100" ry="25" fill="#0F172A" fill-opacity="0.2" />
+
+    <!-- Isometric Polyhedral 3D Model -->
+    <!-- Top Face -->
+    <polygon points="0,-110 85,-60 0,-10 -85,-60" fill="url(#pCubeTop)" />
+    <!-- Left Face -->
+    <polygon points="-85,-60 0,-10 0,90 -85,40" fill="url(#pCubeLeft)" />
+    <!-- Right Face -->
+    <polygon points="0,-10 85,-60 85,40 0,90" fill="url(#pCubeRight)" />
+
+    <!-- 3D Print Layer Lines Effect -->
+    <path d="M-85,-35 L0,15 L85,-35" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2" />
+    <path d="M-85,-10 L0,40 L85,-10" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2" />
+    <path d="M-85,15 L0,65 L85,15" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2" />
+
+    <!-- Dynamic Coordinate Axis Indicator -->
+    <line x1="0" y1="-10" x2="0" y2="-130" stroke="#38BDF8" stroke-width="2" stroke-dasharray="3 3" />
+    <circle cx="0" cy="-130" r="4" fill="#38BDF8" />
+  </g>
+
+  <!-- Title / Status Text -->
+  <text x="300" y="525" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#334155" letter-spacing="1">
+    VIFORGE 3D PRINTED PRODUCT
+  </text>
+  <text x="300" y="545" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="500" fill="#64748B">
+    Precision Additive Prototype
+  </text>
+</svg>

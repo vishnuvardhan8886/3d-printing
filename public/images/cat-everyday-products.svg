@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="epBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+    <linearGradient id="epPhone" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#epBg)" />
+  <ellipse cx="200" cy="245" rx="110" ry="22" fill="#94A3B8" fill-opacity="0.35" />
+  <!-- Ergonomic Everyday Stand / Utility Holder -->
+  <g transform="translate(200, 150)">
+    <!-- Stand Body -->
+    <polygon points="-70,85 70,85 85,25 50,-65 -50,-65 -85,25" fill="url(#epPhone)" />
+    <!-- Front Lip for phone/tablet -->
+    <polygon points="-65,85 65,85 65,55 -65,55" fill="#1E3A8A" />
+    <!-- Angled phone backrest facet -->
+    <polygon points="-45,-55 45,-55 55,45 -55,45" fill="#38BDF8" opacity="0.85" />
+    <!-- Cable Routing Groove -->
+    <rect x="-12" y="55" width="24" height="30" rx="4" fill="#0F172A" />
+    <!-- 3D Print Lines -->
+    <line x1="-50" y1="0" x2="50" y2="0" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.5" />
+    <line x1="-40" y1="-30" x2="40" y2="-30" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="1.5" />
+  </g>
+  <text x="200" y="278" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#334155" letter-spacing="1">EVERYDAY PRODUCTS</text>
+</svg>

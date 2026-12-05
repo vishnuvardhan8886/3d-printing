@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+src/data/*.json
+!src/data/seed*.json
+*.log
+.DS_Store
+supabase/.temp/
+supabase/snippets/
+tsconfig.tsbuildinfo
+supabase/.temp/
+supabase/snippets/
+tsconfig.tsbuildinfo

@@ -1,0 +1,9 @@
+solid formora_test
+  facet normal 0.0 0.0 1.0
+    outer loop
+      vertex 0.0 0.0 25.0
+      vertex 35.0 0.0 25.0
+      vertex 35.0 45.0 25.0
+    endloop
+  endfacet
+endsolid formora_test

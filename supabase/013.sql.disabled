@@ -1,0 +1,123 @@
+-- =============================================================================
+-- FORMORA 3D DATABASE MIGRATION: 013_phase6_production_readiness_security.sql
+-- Production Launch Readiness, Storage Buckets, Performance Indexes & Hardening
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. DEDICATED PRIVATE ORDER DOCUMENTS STORAGE BUCKET
+-- -----------------------------------------------------------------------------
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES 
+  (
+    'private-order-documents',
+    'private-order-documents',
+    false,
+    26214400, -- 25MB limit for tax invoices, packing slips, inspection certificates
+    ARRAY['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'image/png', 'image/jpeg']
+  )
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- Storage policies for private-order-documents
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE policyname = 'Admins can manage private order documents' AND tablename = 'objects'
+  ) THEN
+    CREATE POLICY "Admins can manage private order documents"
+      ON storage.objects FOR ALL
+      USING (
+        bucket_id = 'private-order-documents'
+        AND (public.is_admin() OR auth.role() = 'service_role')
+      );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE policyname = 'Customers can download own order documents' AND tablename = 'objects'
+  ) THEN
+    CREATE POLICY "Customers can download own order documents"
+      ON storage.objects FOR SELECT
+      USING (
+        bucket_id = 'private-order-documents'
+        AND (
+          auth.uid() IS NOT NULL 
+          AND (storage.foldername(name))[1] = auth.uid()::text
+        )
+      );
+  END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 2. PRODUCTION PERFORMANCE COMPOSITE INDEXES
+-- -----------------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_orders_customer_lookup ON orders (customer_email, status);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_token ON orders (customer_token);
+CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_created_at_desc ON orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders (payment_status);
+
+CREATE INDEX IF NOT EXISTS idx_custom_requests_customer_lookup ON custom_requests (customer_email, status);
+CREATE INDEX IF NOT EXISTS idx_custom_requests_token ON custom_requests (customer_token);
+CREATE INDEX IF NOT EXISTS idx_custom_requests_created_at ON custom_requests (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_lookup ON support_tickets (customer_email, status);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_ticket_num ON support_tickets (ticket_number);
+
+CREATE INDEX IF NOT EXISTS idx_product_reviews_prod_status ON product_reviews (product_id, status);
+CREATE INDEX IF NOT EXISTS idx_product_reviews_user ON product_reviews (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_payments_rzp_order ON payments (razorpay_order_id);
+CREATE INDEX IF NOT EXISTS idx_payments_rzp_payment ON payments (razorpay_payment_id);
+CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments (order_id);
+
+CREATE INDEX IF NOT EXISTS idx_coupons_code_active ON coupons (code, is_active);
+CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_order ON coupon_redemptions (order_id);
+CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_coupon ON coupon_redemptions (coupon_id);
+
+CREATE INDEX IF NOT EXISTS idx_job_cards_order_stage ON job_cards (order_id, stage);
+CREATE INDEX IF NOT EXISTS idx_job_cards_printer ON job_cards (assigned_printer_id);
+
+CREATE INDEX IF NOT EXISTS idx_market_prices_pref ON market_material_prices (material_type, is_preferred);
+
+-- -----------------------------------------------------------------------------
+-- 3. AUDIT & ERROR LOGS TABLE
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.operational_audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category TEXT NOT NULL CHECK (category IN ('api_error', 'payment_failure', 'database_alert', 'cron_failure', 'security_event', 'admin_audit', 'shipment_event')),
+  severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info', 'warning', 'error', 'critical')),
+  message TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  actor_id TEXT,
+  actor_email TEXT,
+  ip_address TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_category_created ON operational_audit_logs (category, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_severity ON operational_audit_logs (severity);
+
+-- RLS on operational audit logs
+ALTER TABLE public.operational_audit_logs ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE policyname = 'Admins can view operational audit logs' AND tablename = 'operational_audit_logs'
+  ) THEN
+    CREATE POLICY "Admins can view operational audit logs"
+      ON public.operational_audit_logs FOR SELECT
+      USING (public.is_admin() OR auth.role() = 'service_role');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE policyname = 'System can insert operational audit logs' AND tablename = 'operational_audit_logs'
+  ) THEN
+    CREATE POLICY "System can insert operational audit logs"
+      ON public.operational_audit_logs FOR INSERT
+      WITH CHECK (true);
+  END IF;
+END $$;
+
